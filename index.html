@@ -1407,6 +1407,12 @@
 
     const optionLetters = ["ক", "খ", "গ", "ঘ"];
 
+    function getCorrectIndex(qData) {
+      const idx = optionLetters.indexOf(qData.answer);
+      if (idx !== -1) return idx;
+      return typeof qData.correct === "number" ? qData.correct : -1;
+    }
+
     document.getElementById('user-name').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
@@ -1471,7 +1477,8 @@
         if (idx === currentIndex) node.classList.add('current');
         if (userSelections[idx] !== null) {
           answeredCount++;
-          if (userSelections[idx] === q.correct) {
+          const correctIdx = getCorrectIndex(q);
+          if (userSelections[idx] === correctIdx) {
             node.classList.add('omr-correct');
           } else {
             node.classList.add('omr-wrong');
@@ -1483,21 +1490,24 @@
     }
 
     function updateSubjectTabs(index) {
-      document.getElementById('tab-bn').classList.toggle('active', index < 25);
-      document.getElementById('tab-en').classList.toggle('active', index >= 25 && index < 50);
-      document.getElementById('tab-gk').classList.toggle('active', index >= 50);
+      const gkTab = document.getElementById('tab-gk');
+      if (gkTab) {
+        gkTab.classList.toggle('active', index >= 0);
+      }
     }
 
     function jumpToSection(startIdx) {
-      loadQuestion(startIdx);
+      const safeIdx = Math.max(0, Math.min(startIdx, questionsDatabase.length - 1));
+      loadQuestion(safeIdx);
     }
 
     function loadQuestion(index) {
       currentIndex = index;
       const qData = questionsDatabase[currentIndex];
+      const correctIdx = getCorrectIndex(qData);
 
       document.getElementById('progress-text').innerText = `Question ${currentIndex + 1} / ${questionsDatabase.length}`;
-      document.getElementById('question-title').innerText = qData.question;
+      document.getElementById('question-title').innerText = qData.q;
 
       document.getElementById('prev-btn').disabled = (currentIndex === 0);
       document.getElementById('next-btn').disabled = (currentIndex === questionsDatabase.length - 1);
@@ -1524,7 +1534,7 @@
 
         if (isAnswered) {
           btn.disabled = true;
-          if (optIdx === qData.correct) {
+          if (optIdx === correctIdx) {
             btn.classList.add('correct-ans');
             statusIcon = '<i class="fa-solid fa-circle-check" style="font-size: 18px; color: var(--success);"></i>';
           } else if (optIdx === selectedOpt) {
@@ -1599,9 +1609,10 @@
 
       questionsDatabase.forEach((q, idx) => {
         const selected = userSelections[idx];
+        const correctIdx = getCorrectIndex(q);
         const isAnswered = selected !== null;
-        const isCorrect = isAnswered && selected === q.correct;
-        const isWrong = isAnswered && selected !== q.correct;
+        const isCorrect = isAnswered && selected === correctIdx;
+        const isWrong = isAnswered && selected !== correctIdx;
 
         let status = 'skipped';
         if (isCorrect) {
@@ -1612,9 +1623,9 @@
           status = 'wrong';
           wrongQuestionsList.push({
             questionNo: idx + 1,
-            questionText: q.question,
+            questionText: q.q,
             givenAnswer: q.options[selected],
-            correctAnswer: q.options[q.correct]
+            correctAnswer: q.options[correctIdx] ?? ""
           });
         } else {
           skipped++;
@@ -1625,11 +1636,11 @@
         item.dataset.status = status;
 
         const userText = isAnswered ? q.options[selected] : ' (স্কিপড)';
-        const rightText = q.options[q.correct];
+        const rightText = q.options[correctIdx] ?? 'নির্ধারিত নেই';
         const colorCode = isCorrect ? 'var(--success)' : (isWrong ? 'var(--danger)' : 'var(--warning)');
 
         item.innerHTML = `
-          <div class="rev-q">${idx + 1}. ${q.question}</div>
+          <div class="rev-q">${idx + 1}. ${q.q}</div>
           <div class="rev-meta">
             <span>your answer: <strong style="color: ${colorCode}">${userText}</strong></span>
             ${!isCorrect ? `<span>Right answer: <strong style="color: var(--success)">${rightText}</strong></span>` : ''}
@@ -1656,7 +1667,7 @@
       const circumference = 534;
       const offset = circumference - (totalScore / 300) * circumference;
       setTimeout(() => {
-        circle.style.strokeDashoffset = offset;
+        circle.style.strokeDashoffset = Math.max(0, offset);
       }, 150);
 
       const badge = document.getElementById('performance-badge');
